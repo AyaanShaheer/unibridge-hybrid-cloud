@@ -30,13 +30,13 @@ jobs:
           terraform validate
 
       - name: Run Trivy IaC security scan
-        uses: aquasecurity/trivy-action@0.28.0
-        with:
-          scan-type: "config"
-          scan-ref: "terraform"
-          format: "table"
-          severity: "CRITICAL,HIGH,MEDIUM"
-          exit-code: "0"
+        run: |
+          docker run --rm \
+            -v ${{ github.workspace }}/terraform:/terraform:ro \
+            ghcr.io/aquasecurity/trivy:latest config \
+            --severity CRITICAL,HIGH,MEDIUM \
+            --exit-code 0 \
+            /terraform 
 
   monitoring-config-lint:
     name: Observability Config & Dashboard Validation
