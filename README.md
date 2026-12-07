@@ -35,7 +35,7 @@ It exists to solve four real operational problems in a multi-campus Higher Educa
 
 ## Architecture
 
-<img width="940" height="498" alt="image" src="https://github.com/user-attachments/assets/e0642c84-1a7b-4605-b719-9b8a02595336" />
+<img width="1735" height="1106" alt="UniBridge — AWS Hybrid Cloud   ITSM Architecture" src="https://github.com/user-attachments/assets/31260348-eb19-4d41-b23a-7d1bd6b1de6c" />
 
 
 ```mermaid
