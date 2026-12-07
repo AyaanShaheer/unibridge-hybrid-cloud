@@ -1,0 +1,82 @@
+name: UniBridge CI/CD & DevSecOps Gate
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+jobs:
+  terraform-iac-gate:
+    name: Terraform Validate & Security Scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.9.8
+
+      - name: Check Terraform formatting
+        working-directory: terraform
+        run: terraform fmt -check -recursive
+
+      - name: Validate Terraform configuration
+        working-directory: terraform
+        run: |
+          terraform init -backend=false
+          terraform validate
+
+      - name: Run Trivy IaC security scan
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: "config"
+          scan-ref: "terraform"
+          format: "table"
+          severity: "CRITICAL,HIGH,MEDIUM"
+          exit-code: "0"
+
+  monitoring-config-lint:
+    name: Observability Config & Dashboard Validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate Prometheus config and alert rules
+        run: |
+          docker run --rm --entrypoint promtool \
+            -v ${{ github.workspace }}/monitoring/prometheus:/etc/prometheus \
+            prom/prometheus:v2.54.1 check config /etc/prometheus/prometheus.yml
+
+      - name: Validate Alertmanager configuration
+        run: |
+          docker run --rm --entrypoint amtool \
+            -v ${{ github.workspace }}/monitoring/alertmanager:/etc/alertmanager \
+            prom/alertmanager:v0.27.0 check-config /etc/alertmanager/alertmanager.yml
+
+      - name: Validate Grafana dashboard JSON
+        run: jq empty monitoring/grafana/dashboards/unibridge-sla.json
+
+  itsm-api-tests-and-build:
+    name: ITSM API Unit Tests & Container Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies & run pytest
+        working-directory: automation/itsm_api
+        run: |
+          pip install -r requirements.txt pytest httpx
+          pytest -v
+
+      - name: Verify Docker image build
+        run: docker build -t unibridge-itsm-api:ci ./automation/itsm_api

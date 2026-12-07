@@ -5,7 +5,7 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY aws_auditor.py main.py ./
+COPY aws_auditor.py main.py dr_backup.py ./
 
 RUN useradd -m appuser && mkdir -p /data && chown -R appuser:appuser /data /app
 USER appuser

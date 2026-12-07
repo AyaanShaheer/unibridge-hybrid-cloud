@@ -42,9 +42,9 @@ resource "aws_instance" "cloud_gateway" {
 
 
   metadata_options {
-    http_endpoint = "enabled"
-    http_tokens   = "required" # Enforces IMDSv2
-    http_put_response_hop_limit = 2 # Allows Docker containers to use ec2 iam roles 
+    http_endpoint               = "enabled"
+    http_tokens                 = "required" # Enforces IMDSv2
+    http_put_response_hop_limit = 2          # Allows Docker containers to use ec2 iam roles 
   }
 
   root_block_device {
@@ -86,6 +86,29 @@ resource "aws_iam_role_policy" "auditor_readonly" {
           "s3:GetLifecycleConfiguration"
         ]
         Resource = "*"
+      }
+    ]
+  })
+}
+
+resource "aws_iam_role_policy" "dr_backup_s3" {
+  name = "${var.project_name}-dr-backup-s3"
+  role = aws_iam_role.gateway_role.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid      = "ListInfraLogsBucket"
+        Effect   = "Allow"
+        Action   = ["s3:ListBucket"]
+        Resource = aws_s3_bucket.infra_logs.arn
+      },
+      {
+        Sid      = "ReadWriteDRBackupPrefixOnly"
+        Effect   = "Allow"
+        Action   = ["s3:PutObject", "s3:GetObject"]
+        Resource = "${aws_s3_bucket.infra_logs.arn}/dr-backups/*"
       }
     ]
   })
