@@ -3,6 +3,10 @@ networks:
     name: unibridge-net
     driver: bridge
 
+volumes:
+  itsm_data:
+
+
 services:
   campus-node-1:
     image: nginx:1.27-alpine
@@ -87,4 +91,17 @@ services:
       - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
     depends_on:
       - prometheus
+    networks: [unibridge-net]
+
+  itsm-api:
+    build: ../automation/itsm_api
+    container_name: itsm-api
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      - AWS_DEFAULT_REGION=eu-west-2
+      - DB_PATH=/data/incidents.db
+    volumes:
+      - itsm_data:/data
     networks: [unibridge-net]

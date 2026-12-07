@@ -40,9 +40,11 @@ resource "aws_instance" "cloud_gateway" {
   iam_instance_profile        = aws_iam_instance_profile.gateway_profile.name
   associate_public_ip_address = true
 
+
   metadata_options {
     http_endpoint = "enabled"
     http_tokens   = "required" # Enforces IMDSv2
+    http_put_response_hop_limit = 2 # Allows Docker containers to use ec2 iam roles 
   }
 
   root_block_device {
@@ -61,4 +63,30 @@ resource "aws_instance" "cloud_gateway" {
               EOF
 
   tags = { Name = "${var.project_name}-cloud-gateway" }
+}
+
+resource "aws_iam_role_policy" "auditor_readonly" {
+  name = "${var.project_name}-auditor-readonly"
+  role = aws_iam_role.gateway_role.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid    = "UniBridgeSecurityAndFinOpsAudit"
+        Effect = "Allow"
+        Action = [
+          "ec2:DescribeSecurityGroups",
+          "ec2:DescribeInstances",
+          "ec2:DescribeVolumes",
+          "s3:ListAllMyBuckets",
+          "s3:GetBucketLocation",
+          "s3:GetBucketPublicAccessBlock",
+          "s3:GetEncryptionConfiguration",
+          "s3:GetLifecycleConfiguration"
+        ]
+        Resource = "*"
+      }
+    ]
+  })
 }
