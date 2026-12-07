@@ -1,0 +1,41 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]
+
+rule_files:
+  - /etc/prometheus/alert_rules.yml
+
+scrape_configs:
+  - job_name: "prometheus"
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  - job_name: "aws-cloud-gateway-host"
+    static_configs:
+      - targets: ["node-exporter:9100"]
+        labels:
+          environment: "aws-eu-west-2"
+          role: "cloud-gateway"
+
+  - job_name: "campus-service-synthetic-probes"
+    metrics_path: /probe
+    params:
+      module: [http_2xx]
+    static_configs:
+      - targets:
+          - http://edge-lb:80/
+          - http://edge-lb:80/healthz
+          - http://campus-node-1:80/
+          - http://campus-node-2:80/
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: blackbox-exporter:9115

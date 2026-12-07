@@ -1,0 +1,11 @@
+apiVersion: 1
+
+providers:
+  - name: "UniBridge Operational Dashboards"
+    orgId: 1
+    folder: "ITS Infrastructure"
+    type: file
+    disableDeletion: false
+    editable: true
+    options:
+      path: /var/lib/grafana/dashboards

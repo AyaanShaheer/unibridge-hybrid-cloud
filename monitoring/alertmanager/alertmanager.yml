@@ -1,0 +1,15 @@
+global:
+  resolve_timeout: 2m
+
+route:
+  group_by: ["alertname", "priority", "service"]
+  group_wait: 10s
+  group_interval: 30s
+  repeat_interval: 1h
+  receiver: "itsm-servicenow-webhook"
+
+receivers:
+  - name: "itsm-servicenow-webhook"
+    webhook_configs:
+      - url: "http://itsm-api:8000/api/v1/webhooks/alertmanager"
+        send_resolved: true

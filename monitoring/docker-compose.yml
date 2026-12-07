@@ -1,0 +1,90 @@
+networks:
+  unibridge-net:
+    name: unibridge-net
+    driver: bridge
+
+services:
+  campus-node-1:
+    image: nginx:1.27-alpine
+    container_name: campus-node-1
+    restart: unless-stopped
+    volumes:
+      - ./nginx/node1.html:/usr/share/nginx/html/index.html:ro
+    networks: [unibridge-net]
+
+  campus-node-2:
+    image: nginx:1.27-alpine
+    container_name: campus-node-2
+    restart: unless-stopped
+    volumes:
+      - ./nginx/node2.html:/usr/share/nginx/html/index.html:ro
+    networks: [unibridge-net]
+
+  edge-lb:
+    image: nginx:1.27-alpine
+    container_name: edge-lb
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/lb.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - campus-node-1
+      - campus-node-2
+    networks: [unibridge-net]
+
+  node-exporter:
+    image: prom/node-exporter:v1.8.2
+    container_name: node-exporter
+    restart: unless-stopped
+    command:
+      - "--path.rootfs=/host"
+    pid: host
+    volumes:
+      - "/:/host:ro,rslave"
+    networks: [unibridge-net]
+
+  blackbox-exporter:
+    image: prom/blackbox-exporter:v0.25.0
+    container_name: blackbox-exporter
+    restart: unless-stopped
+    volumes:
+      - ./blackbox/blackbox.yml:/etc/blackbox_exporter/config.yml:ro
+    networks: [unibridge-net]
+
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    container_name: prometheus
+    restart: unless-stopped
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.retention.time=7d"
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus/alert_rules.yml:/etc/prometheus/alert_rules.yml:ro
+    networks: [unibridge-net]
+
+  alertmanager:
+    image: prom/alertmanager:v0.27.0
+    container_name: alertmanager
+    restart: unless-stopped
+    volumes:
+      - ./alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+    networks: [unibridge-net]
+
+  grafana:
+    image: grafana/grafana:11.2.0
+    container_name: grafana
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=UniBridge2026!
+      - GF_USERS_ALLOW_SIGN_UP=false
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      - prometheus
+    networks: [unibridge-net]
