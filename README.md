@@ -165,31 +165,7 @@ No SSH (SSM only) · no static AWS keys (least-privilege IAM role) · IMDSv2 enf
 
 ---
 
-## 📄 CV / LinkedIn — copy-paste bullets
-
-**Project title:** *UniBridge — Hybrid Cloud & ITSM Observability Platform (AWS · Terraform · Prometheus/Grafana · FastAPI)*
-
-**One-liner:**
-> Built and deployed a university hybrid-cloud reference platform on AWS (`eu-west-2`) with Terraform IaC, containerised HA/observability (NGINX, Prometheus, Grafana, Alertmanager), and a FastAPI ITSM engine automating incident creation, SLA tracking and cloud security/FinOps auditing.
-
-**CV bullets (pick 4–5, tailor to the role):**
-
-- Designed and deployed a **Multi-AZ AWS VPC** (public/private subnets, NACLs, security groups, S3 Gateway Endpoint, VPC Flow Logs) as **24 Terraform resource blocks** in `eu-west-2`, with **zero SSH exposure** — administration exclusively via **SSM Session Manager** under a least-privilege IAM role (IMDSv2 enforced, no static credentials).
-- Built a **containerised observability stack** (Docker Compose: NGINX HA load balancer with upstream failover, Prometheus, Blackbox/Node Exporter, Alertmanager, Grafana-as-Code) providing **15-second synthetic probing** and a provisioned 6-panel SLA dashboard; verified automatic incident creation on node failure and **auto-resolution within ~60s** of recovery.
-- Engineered a **FastAPI ITSM automation service** receiving Alertmanager webhooks: fingerprint **deduplication**, **P1–P4 SLA timers** (15m/60m/240m/480m) with breach reporting, MTTR analytics, runbook linking (RB-001…RB-005), and a Prometheus `/metrics` endpoint — backed by **SQLite with a verified online backup/restore drill** to AES-256-encrypted S3 (SHA-256 checked, `PRAGMA integrity_check`, ~1s).
-- Implemented a **Boto3 cloud-governance auditor** checking security-group exposure (IPv4/IPv6), IMDSv2, EBS encryption/idle waste, S3 public-access/encryption/lifecycle and cost-allocation tagging, scoring estate compliance (recorded live run: **100%**) and auto-opening ITIL tickets from findings — plus a **$5/month AWS Budgets FinOps guardrail**.
-- Built a **GitHub Actions DevSecOps pipeline** gating every change: `terraform fmt/validate`, **Trivy** IaC scanning, `promtool`/`amtool` config checks, **Ruff** lint, **pytest with 87% coverage** (10 offline tests using fake Boto3 clients), and Docker image builds.
-
-**Skills line:**
-`AWS (VPC · EC2 · IAM · S3 · SSM · Budgets) · Terraform · Docker Compose · Prometheus · Grafana · Alertmanager · FastAPI · Python · Boto3 · GitHub Actions CI/CD · Trivy · ITIL/ServiceNow concepts · Linux/Nginx`
-
-**Relevant target roles:** Cloud Engineer · DevOps Engineer · Platform Engineer · Site Reliability Engineer (SRE) · IT Infrastructure Engineer · Cloud Support Engineer (3rd line).
-
-*Tip: link this repo on your CV/LinkedIn Featured section and keep the CI badge green — recruiters and hiring managers do click through.*
-
----
-
-## Roadmap (honest next steps)
+## Roadmap (next steps)
 
 - AuthN/Z on the ITSM API (the gateway currently relies on the `/32` SG + SSM perimeter) and OIDC for Grafana
 - PostgreSQL/RDS instead of SQLite for multi-writer scale; Terraform remote backend (S3 + DynamoDB locking)
