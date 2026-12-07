@@ -1,0 +1,31 @@
+# Tooling configuration for the UniBridge ITSM API (automation/itsm_api).
+# CI runs the same checks: `ruff check automation/itsm_api` and `pytest`.
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+extend-exclude = [".terraform"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "BLE"]
+ignore = ["E501"]  # line length handled by `ruff format` conventions, not errors
+
+[tool.ruff.lint.per-file-ignores]
+"automation/itsm_api/test_*.py" = ["E402"]  # DB_PATH env must be set before importing main
+
+[tool.pytest.ini_options]
+testpaths = ["automation/itsm_api"]
+addopts = "-q"
+
+[tool.coverage.run]
+# App modules are imported top-level by the tests, so CI passes explicit
+# --cov targets; this omit keeps test files out of the report.
+omit = ["*/test_*.py"]
+
+[tool.coverage.report]
+show_missing = true
+fail_under = 80

@@ -7,7 +7,8 @@ import shutil
 import sqlite3
 import tempfile
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
+
 import boto3
 
 
@@ -19,11 +20,16 @@ def sha256_file(path: str) -> str:
     return h.hexdigest()
 
 
-def run_dr_backup_and_verify(db_path: str, bucket: str, region: str) -> dict:
+def run_dr_backup_and_verify(db_path: str, bucket: str, region: str, s3_client=None) -> dict:
+    """Online SQLite backup -> gzip -> AES-256 S3 upload -> restore & verify.
+
+    ``s3_client`` is injectable for offline unit tests; by default a real
+    Boto3 client is created (IAM role on the gateway host).
+    """
     start = time.time()
-    timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    timestamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     s3_key = f"dr-backups/incidents-{timestamp}.db.gz"
-    s3 = boto3.client("s3", region_name=region)
+    s3 = s3_client or boto3.client("s3", region_name=region)
 
     with tempfile.TemporaryDirectory() as tmpdir:
         snapshot_path = os.path.join(tmpdir, "snapshot.db")
@@ -72,7 +78,7 @@ def run_dr_backup_and_verify(db_path: str, bucket: str, region: str) -> dict:
 
     return {
         "dr_drill_status": status,
-        "verified_at": datetime.now(timezone.utc).isoformat(),
+        "verified_at": datetime.now(UTC).isoformat(),
         "s3_destination": f"s3://{bucket}/{s3_key}",
         "encryption": "AES256",
         "sha256_checksum_match": checksum_match,

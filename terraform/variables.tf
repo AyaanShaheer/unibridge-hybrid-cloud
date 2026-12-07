@@ -19,11 +19,21 @@ variable "vpc_cidr" {
 variable "my_ip_cidr" {
   description = "Your public IP in CIDR format (e.g., 1.2.3.4/32) for restricted management access"
   type        = string
+
+  validation {
+    condition     = can(cidrhost(var.my_ip_cidr, 0)) && endswith(var.my_ip_cidr, "/32")
+    error_message = "my_ip_cidr must be a single-host /32 CIDR, e.g. \"203.0.113.10/32\" — never 0.0.0.0/0."
+  }
 }
 
 variable "alert_email" {
   description = "Email address for AWS FinOps budget notifications"
   type        = string
+
+  validation {
+    condition     = can(regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$", var.alert_email))
+    error_message = "alert_email must be a valid email address."
+  }
 }
 
 variable "instance_type" {

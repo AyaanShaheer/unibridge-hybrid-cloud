@@ -4,5 +4,16 @@
 *.tfvars
 !terraform.tfvars.example
 .env
+.env.*
+!.env.example
 __pycache__/
 *.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+htmlcov/
+.coverage
+coverage.xml
+*.db
+*.db-wal
+*.db-shm

@@ -1,47 +1,74 @@
 import os
-from datetime import datetime, timezone
-from typing import Any, Dict, List
+from datetime import UTC, datetime
+from typing import Any
+
 import boto3
 from botocore.exceptions import ClientError
 
 SENSITIVE_PORTS = {22: "SSH", 3389: "RDP", 3306: "MySQL", 5432: "PostgreSQL"}
 REQUIRED_TAGS = {"Department", "Project"}
+OPEN_TO_WORLD = {"0.0.0.0/0", "::/0"}
 
 
-def run_aws_audit(region: str | None = None) -> Dict[str, Any]:
-    """Audits AWS EC2, EBS, Security Groups, and S3 for security drift and FinOps waste."""
+def exposed_sensitive_ports(sg: dict[str, Any]) -> list[int]:
+    """Sensitive ports reachable from 0.0.0.0/0 or ::/0 in one security group.
+
+    Pure function (no AWS calls) so the rule can be unit-tested directly.
+    A missing FromPort/ToPort (e.g. protocol "-1", all traffic) is treated
+    as the full 0-65535 range.
+    """
+    exposed: list[int] = []
+    for perm in sg.get("IpPermissions", []):
+        cidrs = {r.get("CidrIp") for r in perm.get("IpRanges", [])}
+        cidrs |= {r.get("CidrIpv6") for r in perm.get("Ipv6Ranges", [])}
+        if not (cidrs & OPEN_TO_WORLD):
+            continue
+        from_p = perm.get("FromPort") or 0
+        to_p = perm.get("ToPort")
+        if to_p is None:
+            to_p = 65535
+        for port in SENSITIVE_PORTS:
+            if from_p <= port <= to_p and port not in exposed:
+                exposed.append(port)
+    return sorted(exposed)
+
+
+def run_aws_audit(
+    region: str | None = None,
+    ec2_client: Any = None,
+    s3_client: Any = None,
+) -> dict[str, Any]:
+    """Audits AWS EC2, EBS, Security Groups, and S3 for security drift and FinOps waste.
+
+    Clients are injectable so the whole audit can be unit-tested offline
+    with fakes; by default real Boto3 clients are created (using the EC2
+    IAM role / instance metadata on the gateway host).
+    """
     target_region = region or os.getenv("AWS_DEFAULT_REGION", "eu-west-2")
-    ec2 = boto3.client("ec2", region_name=target_region)
-    s3 = boto3.client("s3", region_name=target_region)
+    ec2 = ec2_client or boto3.client("ec2", region_name=target_region)
+    s3 = s3_client or boto3.client("s3", region_name=target_region)
+    bucket_prefix = os.getenv("AUDIT_S3_PREFIX", "unibridge-")
 
-    findings: List[Dict[str, Any]] = []
+    findings: list[dict[str, Any]] = []
     checks_passed = 0
     checks_total = 0
 
-    # 1. Security Groups: Check for 0.0.0.0/0 exposure on sensitive management/DB ports
+    # 1. Security Groups: sensitive ports open to 0.0.0.0/0 or ::/0 (IPv4 + IPv6)
     sgs = ec2.describe_security_groups().get("SecurityGroups", [])
     for sg in sgs:
         sg_id = sg["GroupId"]
         sg_name = sg.get("GroupName", "unknown")
-        exposed = False
-        for perm in sg.get("IpPermissions", []):
-            from_p = perm.get("FromPort")
-            to_p = perm.get("ToPort")
-            ip_ranges = [r.get("CidrIp") for r in perm.get("IpRanges", [])]
-            if "0.0.0.0/0" not in ip_ranges:
-                continue
-            for port, label in SENSITIVE_PORTS.items():
-                if from_p is None or (from_p <= port <= to_p):
-                    exposed = True
-                    findings.append({
-                        "category": "Security Drift",
-                        "severity": "HIGH",
-                        "resource": f"{sg_id} ({sg_name})",
-                        "issue": f"Port {port} ({label}) is open to 0.0.0.0/0",
-                        "recommendation": "Restrict ingress to campus CIDR or use AWS SSM Session Manager."
-                    })
+        exposed_ports = exposed_sensitive_ports(sg)
+        for port in exposed_ports:
+            findings.append({
+                "category": "Security Drift",
+                "severity": "HIGH",
+                "resource": f"{sg_id} ({sg_name})",
+                "issue": f"Port {port} ({SENSITIVE_PORTS[port]}) is open to the internet (0.0.0.0/0 or ::/0)",
+                "recommendation": "Restrict ingress to campus CIDR or use AWS SSM Session Manager."
+            })
         checks_total += 1
-        if not exposed:
+        if not exposed_ports:
             checks_passed += 1
 
     # 2. EC2 Instances: Check IMDSv2 enforcement & FinOps cost-allocation tags
@@ -113,7 +140,7 @@ def run_aws_audit(region: str | None = None) -> Dict[str, Any]:
     buckets = s3.list_buckets().get("Buckets", [])
     for b in buckets:
         b_name = b["Name"]
-        if not b_name.startswith("unibridge-"):
+        if bucket_prefix and not b_name.startswith(bucket_prefix):
             continue
 
         # Public Access Block
@@ -172,7 +199,7 @@ def run_aws_audit(region: str | None = None) -> Dict[str, Any]:
 
     score = round((checks_passed / checks_total) * 100, 1) if checks_total else 100.0
     return {
-        "audited_at": datetime.now(timezone.utc).isoformat(),
+        "audited_at": datetime.now(UTC).isoformat(),
         "region": target_region,
         "compliance_score_pct": score,
         "checks_passed": checks_passed,
