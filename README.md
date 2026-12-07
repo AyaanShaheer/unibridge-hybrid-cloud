@@ -35,6 +35,9 @@ It exists to solve four real operational problems in a multi-campus Higher Educa
 
 ## Architecture
 
+<img width="940" height="498" alt="image" src="https://github.com/user-attachments/assets/e0642c84-1a7b-4605-b719-9b8a02595336" />
+
+
 ```mermaid
 flowchart LR
     User["Campus / Admin Traffic<br/>(SG allowlist: single /32)"] --> Edge["Edge Reverse Proxy<br/>(NGINX HA Load Balancer)"]
